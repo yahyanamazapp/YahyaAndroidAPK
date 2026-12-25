@@ -1,11 +1,15 @@
 package com.adam.android
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.location.Location
+import android.location.LocationManager
 import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -21,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -238,6 +244,42 @@ private fun rememberHeading(): Float? {
 }
 
 @Composable
+private fun rememberLocation(): Location? {
+    val context = LocalContext.current
+    return remember {
+        runCatching {
+            val granted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+                PackageManager.PERMISSION_GRANTED ||
+                context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+                PackageManager.PERMISSION_GRANTED
+            if (!granted) return@runCatching null
+            val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+                ?: return@runCatching null
+            listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+                .mapNotNull { provider -> runCatching { manager.getLastKnownLocation(provider) }.getOrNull() }
+                .maxByOrNull { it.time }
+        }.getOrNull()
+    }
+}
+
+private fun formatDms(value: Double, positive: String, negative: String): String {
+    val abs = kotlin.math.abs(value)
+    var degrees = abs.toInt()
+    val minutesFull = (abs - degrees) * 60.0
+    var minutes = minutesFull.toInt()
+    var seconds = ((minutesFull - minutes) * 60.0).roundToInt()
+    if (seconds == 60) {
+        seconds = 0
+        minutes += 1
+    }
+    if (minutes == 60) {
+        minutes = 0
+        degrees += 1
+    }
+    return "$degrees°$minutes′$seconds″ ${if (value >= 0) positive else negative}"
+}
+
+@Composable
 private fun CompassDial(heading: Float?, qiblaBearing: Float) {
     val h = heading ?: 0f
     val textMeasurer = rememberTextMeasurer()
@@ -253,40 +295,56 @@ private fun CompassDial(heading: Float?, qiblaBearing: Float) {
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val r = size.minDimension / 2f
-                drawCircle(color = AdamPanel, radius = r)
-                drawCircle(
-                    color = Gold.copy(alpha = 0.45f),
-                    radius = r - 3.dp.toPx(),
-                    style = Stroke(width = 3.dp.toPx())
-                )
-                for (i in 0 until 72) {
-                    val angle = i * 5f
+                val outer = r * 0.8375f
+                for (i in 0 until 180) {
+                    val angle = i * 2
                     val rad = Math.toRadians(angle.toDouble())
-                    val isMajor = i % 18 == 0
-                    val isMid = i % 6 == 0
-                    val len = if (isMajor) 24.dp.toPx() else if (isMid) 14.dp.toPx() else 8.dp.toPx()
-                    val outer = r - 12.dp.toPx()
+                    val isBig = angle % 30 == 0
+                    val isMajor = angle % 10 == 0
+                    val len = if (isBig) r * 0.094f else if (isMajor) r * 0.056f else r * 0.031f
                     val sx = center.x + sin(rad).toFloat() * outer
                     val sy = center.y - cos(rad).toFloat() * outer
                     val ex = center.x + sin(rad).toFloat() * (outer - len)
                     val ey = center.y - cos(rad).toFloat() * (outer - len)
                     drawLine(
-                        color = if (isMajor) Gold.copy(alpha = 0.9f) else AdamText.copy(alpha = 0.28f),
+                        color = if (isBig) Gold.copy(alpha = 0.95f) else AdamText.copy(alpha = if (isMajor) 0.6f else 0.32f),
                         start = Offset(sx, sy),
                         end = Offset(ex, ey),
-                        strokeWidth = if (isMajor) 3.dp.toPx() else 2.dp.toPx()
+                        strokeWidth = if (isBig) 2.dp.toPx() else if (isMajor) 1.5.dp.toPx() else 1.dp.toPx(),
+                        cap = StrokeCap.Round
                     )
                 }
+                val north = Path().apply {
+                    val apexY = center.y - outer + r * 0.25f
+                    moveTo(center.x, apexY)
+                    lineTo(center.x - r * 0.04f, apexY - r * 0.075f)
+                    lineTo(center.x + r * 0.04f, apexY - r * 0.075f)
+                    close()
+                }
+                drawPath(north, Gold)
                 for (deg in 0 until 360 step 30) {
-                    val isMajor = deg % 90 == 0
                     val style = TextStyle(
-                        color = if (isMajor) Gold else AdamText.copy(alpha = 0.55f),
-                        fontSize = if (isMajor) 15.sp else 12.sp,
-                        fontWeight = if (isMajor) FontWeight.Bold else FontWeight.Normal
+                        color = AdamText.copy(alpha = 0.72f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                     val measured = textMeasurer.measure(deg.toString(), style)
                     val rad = Math.toRadians(deg.toDouble())
-                    val radius = r - 44.dp.toPx()
+                    val radius = r * 0.8875f
+                    val x = center.x + sin(rad).toFloat() * radius - measured.size.width / 2f
+                    val y = center.y - cos(rad).toFloat() * radius - measured.size.height / 2f
+                    drawText(measured, topLeft = Offset(x, y))
+                }
+                val cardinals = listOf("С" to 0, "В" to 90, "Ю" to 180, "З" to 270)
+                for ((letter, deg) in cardinals) {
+                    val style = TextStyle(
+                        color = Gold,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    val measured = textMeasurer.measure(letter, style)
+                    val rad = Math.toRadians(deg.toDouble())
+                    val radius = r * 0.4375f
                     val x = center.x + sin(rad).toFloat() * radius - measured.size.width / 2f
                     val y = center.y - cos(rad).toFloat() * radius - measured.size.height / 2f
                     drawText(measured, topLeft = Offset(x, y))
@@ -360,6 +418,7 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
 
     val heading = rememberHeading()
     val qibla = QiblaInfo.qiblaBearing(city.latitude, city.longitude)
+    val location = rememberLocation()
     val calibratedHeading = heading?.let { raw ->
         var value = (raw - calibration) % 360f
         if (value > 180f) value -= 360f
@@ -450,16 +509,64 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
 
         Spacer(Modifier.height(8.dp))
 
+        val headingValue = calibratedHeading ?: qibla
+        val directionNames = listOf("С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ")
+        val normalizedHeading = ((headingValue % 360f) + 360f) % 360f
+        val direction = directionNames[((normalizedHeading / 45f).roundToInt()) % 8]
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Text(
+                text = "${normalizedHeading.roundToInt() % 360}°",
+                color = AdamText,
+                fontSize = 50.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = direction,
+                color = Gold,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(bottom = 6.dp)
+            )
+        }
+
+        Spacer(Modifier.height(6.dp))
+
+        val lat = location?.latitude ?: city.latitude
+        val lon = location?.longitude ?: city.longitude
+        Text(
+            text = "${formatDms(lat, "с. ш.", "ю. ш.")} ${formatDms(lon, "в. д.", "з. д.")}",
+            color = AdamText.copy(alpha = 0.85f),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (location != null) {
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = "Высота над уровнем моря ${location.altitude.roundToInt()} м",
+                color = AdamText.copy(alpha = 0.6f),
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
         Text(
             text = "Направление киблы: ${qibla.roundToInt()}°",
-            color = AdamText,
-            fontSize = 16.sp,
+            color = Gold,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center
         )
-
-        Spacer(Modifier.height(6.dp))
 
         if (heading == null) {
             Text(
