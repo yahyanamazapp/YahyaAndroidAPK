@@ -109,8 +109,8 @@ object AdamDonation {
 }
 
 object AdamSocial {
-    const val instagram = "https://www.instagram.com/zeytun_ing?bqrl=MXQ5Zno5cXluZXpmOA=="
-    const val whatsapp = "https://wa.me/9060033000"
+    const val instagram = "https://ig.me/m/yahya.namaz.app"
+    const val whatsapp = "https://wa.me/79019198008"
 }
 
 object AdamTelemetry {
@@ -143,7 +143,9 @@ data class SponsorLink(
 
 data class Sponsor(
     val name: String,
-    val links: List<SponsorLink>
+    val links: List<SponsorLink>,
+    val phone: String = "",
+    val address: String = ""
 )
 
 data class Dua(
@@ -915,7 +917,9 @@ private fun rememberSponsors(): List<Sponsor> {
                 }.filter { it.title.isNotBlank() && it.url.isNotBlank() }
                 Sponsor(
                     name = item.optString("name"),
-                    links = links
+                    links = links,
+                    phone = item.optString("phone"),
+                    address = item.optString("address")
                 )
             }.filter { it.name.isNotBlank() && it.links.isNotEmpty() }
         }.getOrDefault(emptyList())
@@ -2281,6 +2285,7 @@ private fun BezlikieCard() {
 private fun SponsorsSection() {
     val context = LocalContext.current
     val sponsors = rememberSponsors()
+    var expandedIndex by remember { mutableStateOf(-1) }
 
     fun open(url: String) {
         runCatching {
@@ -2311,50 +2316,119 @@ private fun SponsorsSection() {
                     fontSize = 14.sp
                 )
             } else {
-                sponsors.forEach { sponsor ->
-                    Row(
+                sponsors.forEachIndexed { index, sponsor ->
+                    val expanded = expandedIndex == index
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(vertical = 4.dp)
                     ) {
-                        Text("❤", color = Gold, fontSize = 16.sp)
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = sponsor.name,
-                            color = AdamText,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f)
-                        )
-                        sponsor.links.forEach { link ->
-                            val iconRes = when {
-                                link.title.contains("instagram", ignoreCase = true) -> R.drawable.ic_instagram
-                                link.title.contains("whatsapp", ignoreCase = true) -> R.drawable.ic_whatsapp
-                                else -> null
-                            }
-                            if (iconRes != null) {
-                                Image(
-                                    painter = painterResource(id = iconRes),
-                                    contentDescription = link.title,
-                                    modifier = Modifier
-                                        .padding(start = 6.dp)
-                                        .size(28.dp)
-                                        .clip(CircleShape)
-                                        .clickable { open(link.url) }
-                                )
-                            } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { expandedIndex = if (expanded) -1 else index }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("❤", color = Gold, fontSize = 16.sp)
+                                Spacer(Modifier.width(10.dp))
                                 Text(
-                                    text = "↗",
-                                    color = Gold,
-                                    fontSize = 16.sp,
+                                    text = sponsor.name,
+                                    color = AdamText,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier
-                                        .padding(start = 8.dp)
-                                        .clip(CircleShape)
-                                        .clickable { open(link.url) }
-                                        .padding(4.dp)
+                                    modifier = Modifier.weight(1f)
                                 )
+                                Text(
+                                    text = if (expanded) "⌄" else "›",
+                                    color = AdamText.copy(alpha = 0.6f),
+                                    fontSize = 18.sp
+                                )
+                            }
+                            sponsor.links.forEach { link ->
+                                val iconRes = when {
+                                    link.title.contains("instagram", ignoreCase = true) -> R.drawable.ic_instagram
+                                    link.title.contains("whatsapp", ignoreCase = true) -> R.drawable.ic_whatsapp
+                                    else -> null
+                                }
+                                if (iconRes != null) {
+                                    Image(
+                                        painter = painterResource(id = iconRes),
+                                        contentDescription = link.title,
+                                        modifier = Modifier
+                                            .padding(start = 6.dp)
+                                            .size(28.dp)
+                                            .clip(RoundedCornerShape(7.dp))
+                                            .clickable { open(link.url) }
+                                    )
+                                } else {
+                                    Text(
+                                        text = "↗",
+                                        color = Gold,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier
+                                            .padding(start = 8.dp)
+                                            .clip(CircleShape)
+                                            .clickable { open(link.url) }
+                                            .padding(4.dp)
+                                    )
+                                }
+                            }
+                        }
+                        if (expanded) {
+                            if (sponsor.phone.isNotBlank()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 6.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(AdamBackground)
+                                        .clickable { open("tel:" + sponsor.phone.filter { it.isDigit() || it == '+' }) }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                                ) {
+                                    Text(
+                                        text = "Телефон",
+                                        color = AdamText.copy(alpha = 0.6f),
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = sponsor.phone,
+                                        color = Gold,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                            if (sponsor.address.isNotBlank()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 6.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(AdamBackground)
+                                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                                ) {
+                                    Text(
+                                        text = "Адрес",
+                                        color = AdamText.copy(alpha = 0.6f),
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = sponsor.address,
+                                        color = AdamText,
+                                        fontSize = 14.sp,
+                                        textAlign = TextAlign.End,
+                                        modifier = Modifier.weight(2f)
+                                    )
+                                }
                             }
                         }
                     }
@@ -2371,10 +2445,32 @@ private fun SponsorsSection() {
             Spacer(Modifier.height(10.dp))
 
             Text(
-                text = "Хотите стать спонсором? Напишите нам в Instagram или WhatsApp.",
+                text = "Хотите стать спонсором? Напишите нам:",
                 color = AdamText.copy(alpha = 0.6f),
                 fontSize = 12.sp
             )
+            Row(
+                modifier = Modifier.padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_instagram),
+                    contentDescription = "Написать в Instagram",
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .clickable { open(AdamSocial.instagram) }
+                )
+                Image(
+                    painter = painterResource(id = R.drawable.ic_whatsapp),
+                    contentDescription = "Написать в WhatsApp",
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .clickable { open(AdamSocial.whatsapp) }
+                )
+            }
         }
     }
 }
@@ -2416,6 +2512,9 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Настройки"
     )
     val changes = listOf(
+        "Карточка спонсора «Кафе Zeytun» с телефоном и адресом",
+        "Иконки Instagram и WhatsApp в фирменных цветах",
+        "Связь со спонсором через Instagram и WhatsApp",
         "Логотип вверху сторис вместо надписи «Яхья»",
         "Мужской голос озвучки хадисов и дуа, аяты читает шейх Мишари Аль-Афаси",
         "Определение города по геолокации, свои мечети и больше мечетей в городах",
