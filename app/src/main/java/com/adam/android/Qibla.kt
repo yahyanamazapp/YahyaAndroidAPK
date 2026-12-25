@@ -711,7 +711,7 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(Gold)
-                        .clickable { updateCalibration(heading - qibla) }
+                        .clickable { updateCalibration(heading + trueNorthOffset - qibla) }
                         .padding(horizontal = 16.dp, vertical = 10.dp)
                 )
                 Spacer(Modifier.height(10.dp))
