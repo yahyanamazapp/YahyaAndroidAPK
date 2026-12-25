@@ -359,7 +359,7 @@ def github_page():
         d.line([(W - 104, 44 + i * 16), (W - 44, 44 + i * 16)], fill=ink, width=6)
     d.line([(0, 110), (W, 110)], fill=line, width=2)
 
-    d.text((40, 128), "z55v7rw2gf-debug / AdamAndroidAPK", font=F(SANS_B, 32), fill=ink)
+    d.text((40, 128), "aushev0113-sys / YahyaAndroidAPK", font=F(SANS_B, 32), fill=ink)
     tabs = ["Code", "Issues", "Pull requests", "Actions"]
     x = 40
     for i, t in enumerate(tabs):
@@ -424,7 +424,7 @@ def browser_compose(page, scroll, full_page=True):
     lx, ly = 76, tb + 55
     d.rounded_rectangle([lx - 12, ly - 4, lx + 12, ly + 20], radius=4, fill=(95, 99, 104))
     d.arc([lx - 9, ly - 20, lx + 9, ly + 4], start=180, end=360, fill=(95, 99, 104), width=4)
-    d.text((112, tb + 34), "github.com/z55v7rw2gf-debug/…/releases/latest", font=F(SANS, 28), fill=(72, 76, 82))
+    d.text((112, tb + 34), "github.com/aushev0113-sys/…/releases/latest", font=F(SANS, 28), fill=(72, 76, 82))
     cy = tb + 146
     # back chevron
     d.line([(120, cy - 18), (98, cy), (120, cy + 18)], fill=(40, 44, 50), width=7, joint="curve")
