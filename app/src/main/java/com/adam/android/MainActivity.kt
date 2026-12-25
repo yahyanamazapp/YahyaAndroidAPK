@@ -1629,7 +1629,7 @@ private fun SettingsScreen(
             SettingsSwitchRow(
                 emoji = "📖",
                 title = "Сура «Аль-Кахф» в пятницу",
-                subtitle = "Напоминание по пятницам в 9:00 и 10:30",
+                subtitle = "Напоминания по пятницам в 9:00, 10:30 и 13:00",
                 checked = fridayEnabled
             ) { enabled ->
                 fridayEnabled = enabled

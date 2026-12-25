@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
@@ -38,11 +39,13 @@ object PrayerNotifications {
     private const val ACTION_PRAYER = "com.adam.android.PRAYER_TIME"
     const val ACTION_DUA = "com.adam.android.DUA_AFTER_ADHAN"
     const val ACTION_FRIDAY = "com.adam.android.FRIDAY_KAHF"
+    const val ACTION_FRIDAY_ACCEPT = "com.adam.android.FRIDAY_ACCEPT"
     const val ACTION_HOLIDAY = "com.adam.android.HOLIDAY"
     const val ACTION_FASTING = "com.adam.android.FASTING"
     private const val REQUEST_BASE = 4100
     private const val REQUEST_DUA_BASE = 4600
     private const val REQUEST_FRIDAY_BASE = 4900
+    private const val REQUEST_FRIDAY_ACCEPT = 4950
     private const val REQUEST_HOLIDAY_BASE = 5200
     private const val REQUEST_FASTING_BASE = 5800
     private const val MAX_SLOTS = 200
@@ -211,6 +214,16 @@ object PrayerNotifications {
                 pending.cancel()
             }
         }
+        val accept = PendingIntent.getBroadcast(
+            context,
+            REQUEST_FRIDAY_ACCEPT,
+            Intent(context, PrayerAlarmReceiver::class.java).setAction(ACTION_FRIDAY_ACCEPT),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (accept != null) {
+            alarmManager.cancel(accept)
+            accept.cancel()
+        }
     }
 
     private fun nextFriday(now: Long, hour: Int, minute: Int): Long {
@@ -307,6 +320,21 @@ object PrayerNotifications {
                         fridayPending
                     )
                 }
+                val acceptIntent = Intent(context, PrayerAlarmReceiver::class.java).apply {
+                    action = ACTION_FRIDAY_ACCEPT
+                }
+                val acceptPending = PendingIntent.getBroadcast(
+                    context,
+                    REQUEST_FRIDAY_ACCEPT,
+                    acceptIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                scheduleAlarm(
+                    alarmManager,
+                    exactAllowed,
+                    nextFriday(now, 13, 0),
+                    acceptPending
+                )
             }
         }
 
@@ -464,6 +492,17 @@ object PrayerNotifications {
         )
     }
 
+    fun showFridayAcceptNotification(context: Context) {
+        if (!notificationsEnabled(context) || !fridayEnabled(context)) return
+        post(
+            context,
+            CHANNEL_FRIDAY,
+            "🤲 Пусть Аллах примет ваш намаз!",
+            "Пятничная молитва — Джума. Сегодня лучший день для суры «Аль-Кахф» и салаватов.",
+            7001
+        )
+    }
+
     fun showDayNotification(context: Context, title: String, text: String, bigText: String?, id: Int) {
         post(context, CHANNEL_CALENDAR, title, text, id, bigText)
     }
@@ -504,6 +543,12 @@ object PrayerNotifications {
         if (bigText != null) {
             builder.setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
         }
+        val largeIcon = runCatching {
+            context.assets.open("yahya_logo.png").use { BitmapFactory.decodeStream(it) }
+        }.getOrNull()
+        if (largeIcon != null) {
+            builder.setLargeIcon(largeIcon)
+        }
         val notification = builder.build()
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.notify(id, notification)
@@ -516,6 +561,11 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         when (action) {
             PrayerNotifications.ACTION_FRIDAY -> {
                 PrayerNotifications.showFridayNotification(context)
+                PrayerNotifications.reschedule(context)
+                return
+            }
+            PrayerNotifications.ACTION_FRIDAY_ACCEPT -> {
+                PrayerNotifications.showFridayAcceptNotification(context)
                 PrayerNotifications.reschedule(context)
                 return
             }
