@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.GeomagneticField
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -321,7 +322,7 @@ private fun CompassDial(heading: Float?, qiblaBearing: Float) {
                     lineTo(center.x + r * 0.04f, apexY - r * 0.075f)
                     close()
                 }
-                drawPath(north, Gold)
+                drawPath(north, EmeraldAccent)
                 for (deg in 0 until 360 step 30) {
                     val style = TextStyle(
                         color = AdamText.copy(alpha = 0.72f),
@@ -417,10 +418,23 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
     }
 
     val heading = rememberHeading()
-    val qibla = QiblaInfo.qiblaBearing(city.latitude, city.longitude)
     val location = rememberLocation()
+    val qibla = QiblaInfo.qiblaBearing(
+        location?.latitude ?: city.latitude,
+        location?.longitude ?: city.longitude
+    )
+    val trueNorthOffset = remember(city.id, location?.time) {
+        runCatching {
+            GeomagneticField(
+                (location?.latitude ?: city.latitude).toFloat(),
+                (location?.longitude ?: city.longitude).toFloat(),
+                0f,
+                System.currentTimeMillis()
+            ).declination
+        }.getOrDefault(0f)
+    }
     val calibratedHeading = heading?.let { raw ->
-        var value = (raw - calibration) % 360f
+        var value = (raw + trueNorthOffset - calibration) % 360f
         if (value > 180f) value -= 360f
         if (value < -180f) value += 360f
         value
@@ -513,6 +527,16 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
         val directionNames = listOf("С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ")
         val normalizedHeading = ((headingValue % 360f) + 360f) % 360f
         val direction = directionNames[((normalizedHeading / 45f).roundToInt()) % 8]
+        Text(
+            text = if (calibratedHeading == null) "КИБЛА" else "КУРС КОМПАСА",
+            color = AdamText.copy(alpha = 0.55f),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.6.sp,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(4.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
@@ -559,10 +583,17 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
 
         Spacer(Modifier.height(8.dp))
 
+        val qiblaNorm = ((qibla % 360f) + 360f) % 360f
+        val qiblaDirection = directionNames[((qiblaNorm / 45f).roundToInt()) % 8]
+        val aligned = calibratedHeading?.let { h ->
+            val delta = ((h - qibla + 540f) % 360f) - 180f
+            kotlin.math.abs(delta) <= 5f
+        } ?: false
         Text(
-            text = "Направление киблы: ${qibla.roundToInt()}°",
+            text = "Кибла: ${qiblaNorm.roundToInt() % 360}° · $qiblaDirection" +
+                if (aligned) " — вы смотрите на киблу" else "",
             color = Gold,
-            fontSize = 13.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center
