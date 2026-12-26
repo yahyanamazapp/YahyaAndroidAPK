@@ -13,10 +13,10 @@ import java.nio.ByteBuffer
 
 object StoryVideo {
 
-    private const val VIDEO_W = 720
-    private const val VIDEO_H = 1280
+    private const val VIDEO_W = 1080
+    private const val VIDEO_H = 1920
     private const val FPS = 5
-    private const val VIDEO_BITRATE = 1_500_000
+    private const val VIDEO_BITRATE = 5_000_000
     private const val AUDIO_BITRATE = 96_000
 
     private data class DecodedAudio(val pcm: ByteArray, val sampleRate: Int, val channels: Int)
