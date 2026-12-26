@@ -107,7 +107,11 @@ object StoryShare {
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 runCatching { dialog?.dismiss() }
                 if (ok && outFile.exists() && outFile.length() > 0) {
-                    shareVideoFile(context, outFile, duaShareText(dua))
+                    shareVideoFile(
+                        context,
+                        outFile,
+                        duaShareText(dua) + "\n\n@yahya.namaz.app · https://instagram.com/yahya.namaz.app"
+                    )
                 } else {
                     shareDua(context, dua)
                 }
