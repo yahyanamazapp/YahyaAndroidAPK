@@ -394,6 +394,7 @@ fun AdamApp() {
     var showAbout by remember { mutableStateOf(false) }
     var showCalendar by remember { mutableStateOf(false) }
     var showQibla by remember { mutableStateOf(false) }
+    var showCommunity by remember { mutableStateOf(false) }
     var duaFavorites by remember {
         mutableStateOf(prefs.getStringSet("favorite_duas", emptySet())?.toSet() ?: emptySet())
     }
@@ -477,9 +478,10 @@ fun AdamApp() {
 
     BackHandler(
         enabled = showSettings || showFavorites || showDonate || showAbout ||
-            showCalendar || showQibla || tab != 0
+            showCalendar || showQibla || showCommunity || tab != 0
     ) {
         when {
+            showCommunity -> showCommunity = false
             showQibla -> showQibla = false
             showCalendar -> showCalendar = false
             showAbout -> showAbout = false
@@ -498,7 +500,11 @@ fun AdamApp() {
                 .padding(padding)
                 .padding(horizontal = 20.dp)
         ) {
-            header(city, onOpenSettings = { showSettings = true })
+            header(
+                city,
+                onOpenSettings = { showSettings = true },
+                onOpenCommunity = { showCommunity = true }
+            )
             Spacer(Modifier.height(12.dp))
 
             when (tab) {
@@ -580,6 +586,10 @@ fun AdamApp() {
                     showSettings = false
                     showAbout = true
                 },
+                onOpenCommunity = {
+                    showSettings = false
+                    showCommunity = true
+                },
                 onImported = {
                     cityId = prefs.getString("city", cityId) ?: cityId
                     favorites = prefs.getStringSet("favorite_hadiths", emptySet())
@@ -615,6 +625,10 @@ fun AdamApp() {
         if (showDonate) {
             DonateScreen(onClose = { showDonate = false })
         }
+
+        if (showCommunity) {
+            CommunityScreen(onClose = { showCommunity = false })
+        }
     }
 
     if (showCityPicker) {
@@ -631,7 +645,7 @@ fun AdamApp() {
 }
 
 @Composable
-private fun header(city: PrayerCity, onOpenSettings: () -> Unit) {
+private fun header(city: PrayerCity, onOpenSettings: () -> Unit, onOpenCommunity: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -650,6 +664,17 @@ private fun header(city: PrayerCity, onOpenSettings: () -> Unit) {
         Spacer(Modifier.weight(1f))
         Text(city.name, color = AdamText.copy(alpha = 0.6f), fontSize = 12.sp)
         Spacer(Modifier.width(12.dp))
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(AdamPanel)
+                .clickable { onOpenCommunity() },
+            contentAlignment = Alignment.Center
+        ) {
+            Text("👥", fontSize = 14.sp)
+        }
+        Spacer(Modifier.width(8.dp))
         Box(
             modifier = Modifier
                 .size(34.dp)
@@ -1497,6 +1522,7 @@ private fun SettingsScreen(
     onOpenCalendar: () -> Unit,
     onOpenDonate: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenCommunity: () -> Unit,
     onImported: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1612,6 +1638,11 @@ private fun SettingsScreen(
             SettingsRow("📍", "Город для намаза", city.name, onPickCity)
             SettingsDivider()
             SettingsRow("🧭", "Кибла", "Компас и центральная мечеть", onOpenQibla)
+        }
+
+        SettingsSectionLabel("СООБЩЕСТВО")
+        SettingsGroup {
+            SettingsRow("👥", "Сообщество", "Лента, репосты, сообщения и профиль", onOpenCommunity)
         }
 
         SettingsSectionLabel("УВЕДОМЛЕНИЯ")
@@ -2507,6 +2538,7 @@ private fun AboutScreen(onClose: () -> Unit) {
     var showChanges by remember { mutableStateOf(false) }
 
     val features = listOf(
+        "Сообщество: лента, репосты, сообщения и закрытый профиль",
         "Время намаза и обратный отсчёт",
         "Время намаза без интернета",
         "Уведомления о намазе и азан",
@@ -2531,6 +2563,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Настройки"
     )
     val changes = listOf(
+        "Сообщество: лента, репосты, сообщения, закрытый профиль, админ и модератор",
         "Дуа можно отправить фото или видео с озвучкой",
         "Дуа теперь озвучивают чтецы",
         "Карточка спонсора «Кафе Zeytun» с телефоном и адресом",
