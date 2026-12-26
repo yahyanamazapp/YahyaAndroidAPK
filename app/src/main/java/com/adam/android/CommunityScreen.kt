@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
 import android.net.Uri
+import android.view.View
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -72,9 +73,23 @@ fun CommunityScreen(onClose: () -> Unit) {
         }
     }
 
+    var backHandling by remember { mutableStateOf(false) }
     BackHandler {
         val view = webView
-        if (view != null && view.canGoBack()) view.goBack() else onClose()
+        if (view == null) {
+            onClose()
+            return@BackHandler
+        }
+        if (backHandling) return@BackHandler
+        backHandling = true
+        view.evaluateJavascript(
+            "(function(){try{return !!(window.yahyaSocialBack && window.yahyaSocialBack());}catch(e){return false;}})()"
+        ) { result ->
+            backHandling = false
+            if (result != "true") {
+                if (view.canGoBack()) view.goBack() else onClose()
+            }
+        }
     }
 
     Box(
@@ -87,6 +102,7 @@ fun CommunityScreen(onClose: () -> Unit) {
             factory = { ctx ->
                 val view = WebView(ctx)
                 view.setBackgroundColor(AndroidColor.parseColor("#05150F"))
+                view.overScrollMode = View.OVER_SCROLL_NEVER
                 view.settings.apply {
                     javaScriptEnabled = true
                     domStorageEnabled = true
