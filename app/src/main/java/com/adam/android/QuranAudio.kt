@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
+import java.io.File
 
 object QuranAudio {
 
@@ -41,6 +42,57 @@ object QuranAudio {
         onFailure = onFail
         playCurrent(context.applicationContext)
         return true
+    }
+
+    /** Включает запись дуа из assets (например, "duas/hawla.mp3"). */
+    fun playLocal(context: Context, assetPath: String, onFail: () -> Unit): Boolean {
+        val path = assetPath.trim()
+        if (path.isEmpty()) return false
+        stop()
+        val ctx = context.applicationContext
+        val file = runCatching {
+            val dir = File(ctx.cacheDir, "dua-audio").apply { mkdirs() }
+            val target = File(dir, path.replace('/', '_'))
+            if (!target.exists() || target.length() == 0L) {
+                ctx.assets.open(path).use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+            target
+        }.getOrNull() ?: return false
+        val mediaPlayer = MediaPlayer()
+        player = mediaPlayer
+        onFailure = onFail
+        mediaPlayer.setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build()
+        )
+        mediaPlayer.setOnCompletionListener {
+            runCatching { it.release() }
+            if (player === it) player = null
+            stop()
+        }
+        mediaPlayer.setOnErrorListener { _, _, _ ->
+            runCatching { mediaPlayer.release() }
+            if (player === mediaPlayer) player = null
+            fail()
+            true
+        }
+        return runCatching {
+            mediaPlayer.setDataSource(file.absolutePath)
+            mediaPlayer.setOnPreparedListener { prepared ->
+                if (player === prepared) runCatching { prepared.start() }
+            }
+            mediaPlayer.prepareAsync()
+            true
+        }.getOrElse {
+            runCatching { mediaPlayer.release() }
+            if (player === mediaPlayer) player = null
+            fail()
+            false
+        }
     }
 
     private fun playCurrent(context: Context) {

@@ -153,7 +153,8 @@ data class Dua(
     val arabic: String,
     val transcription: String,
     val translation: String,
-    val source: String
+    val source: String,
+    val audio: String = ""
 )
 
 data class HadithExtra(
@@ -889,7 +890,8 @@ private fun rememberDuas(): List<Dua> {
                     arabic = item.optString("arabic"),
                     transcription = item.optString("transcription"),
                     translation = item.optString("translation"),
-                    source = item.optString("source")
+                    source = item.optString("source"),
+                    audio = item.optString("audio")
                 )
             }.filter { it.id.isNotBlank() && it.arabic.isNotBlank() && it.translation.isNotBlank() }
         }.getOrDefault(emptyList())
@@ -1432,10 +1434,16 @@ private fun DuaCard(
                     .clip(RoundedCornerShape(50))
                     .clickable {
                         AdamSpeech.stop()
-                        val started = QuranAudio.play(context, dua.source) {
-                            speakDuaText(context, dua)
+                        val fallback = { speakDuaText(context, dua) }
+                        val assetPath = dua.audio.removePrefix("assets/")
+                        var started = false
+                        if (assetPath.isNotBlank()) {
+                            started = QuranAudio.playLocal(context, assetPath) { fallback() }
                         }
-                        if (!started) speakDuaText(context, dua)
+                        if (!started) {
+                            started = QuranAudio.play(context, dua.source) { fallback() }
+                        }
+                        if (!started) fallback()
                     }
                     .padding(horizontal = 8.dp, vertical = 5.dp)
             )
@@ -2512,6 +2520,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Настройки"
     )
     val changes = listOf(
+        "Дуа теперь озвучивают чтецы",
         "Карточка спонсора «Кафе Zeytun» с телефоном и адресом",
         "Иконки Instagram и WhatsApp в фирменных цветах",
         "Связь со спонсором через Instagram и WhatsApp",
