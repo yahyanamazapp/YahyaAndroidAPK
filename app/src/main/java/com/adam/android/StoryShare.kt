@@ -87,6 +87,11 @@ object StoryShare {
 
     fun shareDuaVideo(context: Context, dua: Dua) {
         val app = context.applicationContext
+        val caption = duaShareText(dua) + "\n\n@yahya.namaz.app · https://instagram.com/yahya.namaz.app"
+        runCatching {
+            val cm = app.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+            cm?.setPrimaryClip(ClipData.newPlainText("Описание для Reels", caption))
+        }
         val dialog = runCatching {
             android.app.ProgressDialog(context).apply {
                 setMessage("Создаём видео с озвучкой…")
@@ -107,11 +112,12 @@ object StoryShare {
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 runCatching { dialog?.dismiss() }
                 if (ok && outFile.exists() && outFile.length() > 0) {
-                    shareVideoFile(
-                        context,
-                        outFile,
-                        duaShareText(dua) + "\n\n@yahya.namaz.app · https://instagram.com/yahya.namaz.app"
-                    )
+                    android.widget.Toast.makeText(
+                        app,
+                        "Описание для Reels скопировано — вставьте его в описание",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    shareVideoFile(context, outFile, caption)
                 } else {
                     shareDua(context, dua)
                 }
