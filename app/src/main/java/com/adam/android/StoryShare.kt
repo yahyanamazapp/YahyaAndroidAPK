@@ -87,7 +87,13 @@ object StoryShare {
 
     fun shareDuaVideo(context: Context, dua: Dua) {
         val app = context.applicationContext
-        android.widget.Toast.makeText(app, "Готовим видео с озвучкой…", android.widget.Toast.LENGTH_SHORT).show()
+        val dialog = runCatching {
+            android.app.ProgressDialog(context).apply {
+                setMessage("Создаём видео с озвучкой…")
+                setCancelable(false)
+                show()
+            }
+        }.getOrNull()
         Thread {
             val outFile = File(
                 File(app.cacheDir, "stories").apply { mkdirs() },
@@ -99,6 +105,7 @@ object StoryShare {
                 StoryVideo.create(outFile, bitmap, audio)
             }.getOrDefault(false)
             android.os.Handler(android.os.Looper.getMainLooper()).post {
+                runCatching { dialog?.dismiss() }
                 if (ok && outFile.exists() && outFile.length() > 0) {
                     shareVideoFile(context, outFile, duaShareText(dua))
                 } else {
