@@ -87,7 +87,7 @@ object StoryShare {
 
     fun shareDuaVideo(context: Context, dua: Dua) {
         val app = context.applicationContext
-        val caption = duaShareText(dua) + "\n\n@yahya.namaz.app · https://instagram.com/yahya.namaz.app"
+        val caption = duaShareText(dua) + "\n\n@yahya.namaz.app"
         runCatching {
             val cm = app.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
             cm?.setPrimaryClip(ClipData.newPlainText("Описание для Reels", caption))
