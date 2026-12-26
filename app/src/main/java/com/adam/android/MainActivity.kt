@@ -1256,7 +1256,18 @@ private fun DuaTab(
     var query by remember { mutableStateOf("") }
 
     fun share(dua: Dua) {
-        StoryShare.shareDua(context, dua)
+        val hasAudio = dua.audio.isNotBlank() || QuranAudio.ayahUrls(dua.source).isNotEmpty()
+        if (!hasAudio) {
+            StoryShare.shareDua(context, dua)
+            return
+        }
+        val options = arrayOf("Фото с логотипом", "Видео с озвучкой")
+        android.app.AlertDialog.Builder(context)
+            .setTitle("Поделиться дуа")
+            .setItems(options) { _, which ->
+                if (which == 0) StoryShare.shareDua(context, dua) else StoryShare.shareDuaVideo(context, dua)
+            }
+            .show()
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -2520,6 +2531,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Настройки"
     )
     val changes = listOf(
+        "Дуа можно отправить фото или видео с озвучкой",
         "Дуа теперь озвучивают чтецы",
         "Карточка спонсора «Кафе Zeytun» с телефоном и адресом",
         "Иконки Instagram и WhatsApp в фирменных цветах",

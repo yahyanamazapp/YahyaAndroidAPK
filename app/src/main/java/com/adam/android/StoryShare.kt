@@ -57,7 +57,7 @@ object StoryShare {
         data class Source(val text: String) : Block()
     }
 
-    fun shareDua(context: Context, dua: Dua) {
+    private fun duaBlocks(dua: Dua): List<Block> {
         val blocks = mutableListOf<Block>()
         blocks.add(Block.Label("ДУА"))
         blocks.add(Block.Arabic(dua.arabic))
@@ -66,18 +66,102 @@ object StoryShare {
         }
         blocks.add(Block.Body(dua.translation))
         blocks.add(Block.Source(dua.source))
-        val fallback = buildString {
-            append(dua.arabic)
-            if (dua.transcription.isNotBlank()) {
-                append("\n\n")
-                append(dua.transcription)
-            }
+        return blocks
+    }
+
+    private fun duaShareText(dua: Dua): String = buildString {
+        append(dua.arabic)
+        if (dua.transcription.isNotBlank()) {
             append("\n\n")
-            append(dua.translation)
-            append("\n\n")
-            append(dua.source)
+            append(dua.transcription)
         }
-        shareStory(context, blocks, fallback)
+        append("\n\n")
+        append(dua.translation)
+        append("\n\n")
+        append(dua.source)
+    }
+
+    fun shareDua(context: Context, dua: Dua) {
+        shareStory(context, duaBlocks(dua), duaShareText(dua))
+    }
+
+    fun shareDuaVideo(context: Context, dua: Dua) {
+        val app = context.applicationContext
+        android.widget.Toast.makeText(app, "Готовим видео с озвучкой…", android.widget.Toast.LENGTH_SHORT).show()
+        Thread {
+            val outFile = File(
+                File(app.cacheDir, "stories").apply { mkdirs() },
+                "adam_dua_${System.currentTimeMillis()}.mp4"
+            )
+            val ok = runCatching {
+                val bitmap = drawStory(app, duaBlocks(dua))
+                val audio = resolveAudioFile(app, dua) ?: return@runCatching false
+                StoryVideo.create(outFile, bitmap, audio)
+            }.getOrDefault(false)
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                if (ok && outFile.exists() && outFile.length() > 0) {
+                    shareVideoFile(context, outFile, duaShareText(dua))
+                } else {
+                    shareDua(context, dua)
+                }
+            }
+        }.start()
+    }
+
+    private fun resolveAudioFile(context: Context, dua: Dua): File? {
+        val dir = File(context.cacheDir, "dua-audio").apply { mkdirs() }
+        val asset = dua.audio.removePrefix("assets/").trim()
+        if (asset.isNotEmpty()) {
+            val target = File(dir, asset.replace('/', '_'))
+            if (target.exists() && target.length() > 0) return target
+            return runCatching {
+                context.assets.open(asset).use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+                target
+            }.getOrNull()
+        }
+        val url = QuranAudio.ayahUrls(dua.source).firstOrNull() ?: return null
+        val target = File(dir, "ayah_${url.hashCode()}.mp3")
+        if (target.exists() && target.length() > 0) return target
+        return runCatching {
+            java.net.URL(url).openStream().use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
+            }
+            target
+        }.getOrNull()
+    }
+
+    private fun shareVideoFile(context: Context, file: File, fallbackText: String) {
+        val uri = runCatching {
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        }.getOrNull()
+        if (uri == null) {
+            val text = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, fallbackText)
+            }
+            runCatching { context.startActivity(Intent.createChooser(text, "Поделиться")) }
+            return
+        }
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "video/mp4"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TEXT, fallbackText)
+            putExtra(Intent.EXTRA_SUBJECT, "Яхья")
+            clipData = ClipData.newRawUri("story", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = Intent.createChooser(send, "Поделиться").apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        runCatching { context.startActivity(chooser) }.onFailure {
+            val text = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, fallbackText)
+            }
+            runCatching { context.startActivity(Intent.createChooser(text, "Поделиться")) }
+        }
     }
 
     fun shareHadith(context: Context, hadith: String, extra: HadithExtra?) {
