@@ -126,8 +126,12 @@ fun CommunityScreen(onClose: () -> Unit) {
                     ): Boolean {
                         pendingFileCallback?.onReceiveValue(null)
                         pendingFileCallback = filePathCallback
+                        val accept = fileChooserParams?.acceptTypes?.joinToString(" ") ?: ""
+                        val wantsVideo = accept.contains("video", ignoreCase = true)
+                        val wantsImage = accept.contains("image", ignoreCase = true)
+                        val mime = if (wantsVideo && !wantsImage) "video/*" else if (wantsImage && !wantsVideo) "image/*" else "*/*"
                         return try {
-                            fileLauncher.launch("image/*")
+                            fileLauncher.launch(mime)
                             true
                         } catch (e: Exception) {
                             pendingFileCallback = null
