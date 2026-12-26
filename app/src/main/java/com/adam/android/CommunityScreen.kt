@@ -1,9 +1,12 @@
 package com.adam.android
 
 import android.annotation.SuppressLint
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
 import android.net.Uri
+import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -55,10 +58,18 @@ fun CommunityScreen(onClose: () -> Unit) {
     var failed by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var pendingFileCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
+    var pendingPermissionRequest by remember { mutableStateOf<PermissionRequest?>(null) }
     val fileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         val callback = pendingFileCallback
         pendingFileCallback = null
         callback?.onReceiveValue(if (uri != null) arrayOf(uri) else null)
+    }
+    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val pending = pendingPermissionRequest
+        pendingPermissionRequest = null
+        if (pending != null) {
+            if (granted) pending.grant(pending.resources) else pending.deny()
+        }
     }
 
     BackHandler {
@@ -119,6 +130,28 @@ fun CommunityScreen(onClose: () -> Unit) {
                     }
                 }
                 view.webChromeClient = object : WebChromeClient() {
+                    override fun onPermissionRequest(request: PermissionRequest?) {
+                        if (request == null) return
+                        val wantsAudio = request.resources?.any { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE } == true
+                        if (!wantsAudio) {
+                            request.deny()
+                            return
+                        }
+                        pendingPermissionRequest?.deny()
+                        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            pendingPermissionRequest = null
+                            request.grant(request.resources)
+                        } else {
+                            pendingPermissionRequest = request
+                            try {
+                                micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            } catch (e: Exception) {
+                                pendingPermissionRequest = null
+                                request.deny()
+                            }
+                        }
+                    }
+
                     override fun onShowFileChooser(
                         webView: WebView?,
                         filePathCallback: ValueCallback<Array<Uri>>?,
